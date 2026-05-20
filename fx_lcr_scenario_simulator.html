@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FX Options · LCR Scenario Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b0f;
+  --surface: #0e1218;
+  --surface2: #141a22;
+  --surface3: #1a2230;
+  --border: #1e2a38;
+  --border2: #243040;
+  --gold: #c8a95a;
+  --gold-dim: #8a7340;
+  --gold-bright: #e8c97a;
+  --teal: #2dd4bf;
+  --teal-dim: #0f766e;
+  --red: #f87171;
+  --red-dim: #7f1d1d;
+  --amber: #fbbf24;
+  --amber-dim: #92400e;
+  --green: #4ade80;
+  --green-dim: #14532d;
+  --blue: #60a5fa;
+  --blue-dim: #1e3a5f;
+  --purple: #c084fc;
+  --text: #e2e8f0;
+  --text-dim: #64748b;
+  --text-mid: #94a3b8;
+  --mono: 'DM Mono', monospace;
+  --serif: 'Cormorant Garamond', serif;
+  --sans: 'DM Sans', sans-serif;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* grid noise texture */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image: radial-gradient(ellipse at 20% 50%, rgba(200,169,90,0.04) 0%, transparent 60%),
+                    radial-gradient(ellipse at 80% 20%, rgba(45,212,191,0.03) 0%, transparent 50%);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ── HEADER ─────────────────────────────────────────────── */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(8,11,15,0.95);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+}
+
+.logo {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--gold-bright);
+  letter-spacing: 0.5px;
+}
+
+.logo span {
+  color: var(--text-mid);
+  font-weight: 400;
+  font-size: 13px;
+  margin-left: 12px;
+  font-family: var(--mono);
+  letter-spacing: 2px;
+}
+
+.header-tags {
+  display: flex;
+  gap: 8px;
+}
+
+.htag {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+
+.htag.lcr  { color: #4ade80; border-color: #14532d; background: rgba(74,222,128,0.05); }
+.htag.nsfr { color: #60a5fa; border-color: #1e3a5f; background: rgba(96,165,250,0.05); }
+.htag.almm { color: var(--amber); border-color: var(--amber-dim); background: rgba(251,191,36,0.05); }
+
+/* ── LAYOUT ─────────────────────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  min-height: calc(100vh - 56px);
+  position: relative;
+  z-index: 1;
+}
+
+/* ── SIDEBAR ─────────────────────────────────────────────── */
+.sidebar {
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  background: var(--surface);
+}
+
+.sidebar::-webkit-scrollbar { width: 3px; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--border2); }
+
+.sb-section {
+  padding: 20px 20px 0;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 20px;
+}
+
+.sb-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sb-label::after {
+  content:'';
+  flex:1;
+  height:1px;
+  background: var(--border);
+}
+
+/* form elements */
+.field { margin-bottom: 12px; }
+
+.field label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--text-mid);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+}
+
+.field select, .field input[type=text], .field input[type=number] {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  padding: 7px 10px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: none;
+}
+
+.field select:focus, .field input:focus {
+  border-color: var(--gold-dim);
+}
+
+.field select option { background: var(--surface2); }
+
+/* toggle group */
+.toggle-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.toggle-group.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.toggle-group.three { grid-template-columns: 1fr 1fr 1fr; }
+
+.tg-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--text-mid);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  display: block;
+}
+
+.toggle-btn {
+  padding: 6px 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: all 0.15s;
+  text-transform: uppercase;
+}
+
+.toggle-btn:hover { border-color: var(--gold-dim); color: var(--text); }
+.toggle-btn.active { background: rgba(200,169,90,0.12); border-color: var(--gold); color: var(--gold-bright); }
+.toggle-btn.active-teal { background: rgba(45,212,191,0.1); border-color: var(--teal); color: var(--teal); }
+.toggle-btn.active-red { background: rgba(248,113,113,0.1); border-color: var(--red); color: var(--red); }
+.toggle-btn.active-blue { background: rgba(96,165,250,0.1); border-color: var(--blue); color: var(--blue); }
+
+/* slider */
+.slider-wrap { margin-bottom: 12px; }
+
+.slider-wrap label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-mid);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.slider-wrap label span {
+  color: var(--gold-bright);
+  font-size: 11px;
+}
+
+.slider-wrap input[type=range] {
+  width: 100%;
+  -webkit-appearance: none;
+  height: 3px;
+  background: var(--border2);
+  border-radius: 2px;
+  outline: none;
+}
+
+.slider-wrap input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  background: var(--gold);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* generate button */
+.gen-btn {
+  width: 100%;
+  padding: 10px;
+  background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+  border: none;
+  border-radius: 4px;
+  color: #000;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 4px;
+}
+
+.gen-btn:hover {
+  background: linear-gradient(135deg, var(--gold), var(--gold-bright));
+  transform: translateY(-1px);
+}
+
+.reset-btn {
+  width: 100%;
+  padding: 7px;
+  background: transparent;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: all 0.15s;
+}
+
+.reset-btn:hover { border-color: var(--text-dim); color: var(--text-mid); }
+
+/* conditional sections */
+.cond-section { display: none; }
+.cond-section.visible { display: block; }
+
+/* ── MAIN CONTENT ─────────────────────────────────────────── */
+.main {
+  overflow-y: auto;
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── SCENARIO HEADER CARD ─────────────────────────────────── */
+.scenario-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.scenario-card::before {
+  content:'';
+  position: absolute;
+  top:0; left:0; right:0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--gold), var(--teal), var(--purple));
+}
+
+.scenario-title {
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.scenario-subtitle {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.scenario-pills {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1px solid;
+  letter-spacing: 1px;
+}
+
+.pill-gold  { color: var(--gold-bright); border-color: var(--gold-dim); background: rgba(200,169,90,0.08); }
+.pill-teal  { color: var(--teal); border-color: var(--teal-dim); background: rgba(45,212,191,0.06); }
+.pill-red   { color: var(--red); border-color: var(--red-dim); background: rgba(248,113,113,0.06); }
+.pill-blue  { color: var(--blue); border-color: var(--blue-dim); background: rgba(96,165,250,0.06); }
+.pill-purple{ color: var(--purple); border-color: #6b21a8; background: rgba(192,132,252,0.06); }
+.pill-amber { color: var(--amber); border-color: var(--amber-dim); background: rgba(251,191,36,0.06); }
+.pill-green { color: var(--green); border-color: var(--green-dim); background: rgba(74,222,128,0.06); }
+
+/* ── ATTRIBUTE TABLE ─────────────────────────────────────── */
+.attr-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+.attr-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.attr-section-hdr {
+  background: var(--surface2);
+  padding: 10px 16px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.attr-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+}
+
+.attr-row:last-child { border-bottom: none; }
+
+.attr-key {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-mid);
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 120px;
+}
+
+.attr-val {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--gold-bright);
+  text-align: right;
+  word-break: break-all;
+}
+
+.attr-val.computed { color: var(--teal); }
+.attr-val.warn { color: var(--amber); }
+.attr-val.danger { color: var(--red); }
+.attr-val.neutral { color: var(--text); }
+
+/* ── PAYOFF DIAGRAM ─────────────────────────────────────────── */
+.payoff-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.payoff-card-hdr {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+
+#payoffCanvas {
+  width: 100%;
+  height: 200px;
+  display: block;
+}
+
+/* ── LCR MAPPING TABLE ─────────────────────────────────────── */
+.lcr-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.lcr-table-hdr {
+  background: var(--surface2);
+  padding: 12px 20px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lcr-table-hdr span {
+  color: var(--text-dim);
+  font-size: 9px;
+}
+
+table { width: 100%; border-collapse: collapse; }
+
+th {
+  background: rgba(200,169,90,0.05);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-mid);
+  vertical-align: top;
+  line-height: 1.5;
+}
+
+tr:last-child td { border-bottom: none; }
+
+tr:hover td { background: rgba(255,255,255,0.02); }
+
+.td-template { color: var(--blue); font-weight: 500; }
+.td-row { color: var(--gold-bright); font-weight: 500; }
+.td-flow-in { color: var(--green); }
+.td-flow-out { color: var(--red); }
+.td-flow-nil { color: var(--text-dim); }
+.td-rate { color: var(--amber); }
+.td-confirm { color: var(--green); }
+.td-open { color: var(--red); }
+.td-review { color: var(--amber); }
+.td-product { color: var(--text); font-weight: 500; }
+
+/* status badge */
+.status-badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 1px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  text-transform: uppercase;
+}
+
+.sb-confirmed { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid var(--green-dim); }
+.sb-review    { background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid var(--amber-dim); }
+.sb-open      { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid var(--red-dim); }
+
+/* ── SCENARIO METRICS ─────────────────────────────────────── */
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+}
+
+.metric-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px 12px;
+  text-align: center;
+}
+
+.metric-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+
+.metric-value {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--gold-bright);
+  line-height: 1;
+}
+
+.metric-value.negative { color: var(--red); }
+.metric-value.positive { color: var(--green); }
+.metric-value.neutral  { color: var(--teal); }
+.metric-value.warn     { color: var(--amber); }
+
+.metric-sub {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+/* ── SCENARIO ALERTS ─────────────────────────────────────── */
+.alerts-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.alert-hdr {
+  background: var(--surface2);
+  padding: 10px 16px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-bottom: 1px solid var(--border);
+}
+
+.alert-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+}
+
+.alert-item:last-child { border-bottom: none; }
+
+.alert-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.alert-dot.warn  { background: var(--amber); }
+.alert-dot.info  { background: var(--teal); }
+.alert-dot.error { background: var(--red); }
+.alert-dot.ok    { background: var(--green); }
+
+.alert-text { color: var(--text-mid); line-height: 1.6; }
+.alert-text strong { color: var(--text); }
+
+/* ── EMPTY STATE ─────────────────────────────────────────── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  text-align: center;
+  gap: 12px;
+}
+
+.empty-icon {
+  font-family: var(--serif);
+  font-size: 64px;
+  color: var(--border2);
+  line-height: 1;
+}
+
+.empty-title {
+  font-family: var(--serif);
+  font-size: 22px;
+  color: var(--text-dim);
+}
+
+.empty-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+/* ── EXPORT BAR ─────────────────────────────────────────── */
+.export-bar {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.exp-btn {
+  padding: 7px 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text-mid);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15px;
+}
+
+.exp-btn:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+/* ── SCROLL CUSTOM ─────────────────────────────────────── */
+.main::-webkit-scrollbar { width: 3px; }
+.main::-webkit-scrollbar-thumb { background: var(--border2); }
+
+/* divider */
+hr.div { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+
+/* section label */
+.grid-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.grid-label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+.full-span { grid-column: 1 / -1; }
+
+/* scenario counter */
+#scenarioCount {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  padding: 6px 0;
+  text-align: center;
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+}
+
+/* window controls */
+.window-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* Info tooltip */
+.info-tip {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  background: var(--border2);
+  border-radius: 50%;
+  text-align: center;
+  line-height: 14px;
+  font-size: 9px;
+  color: var(--text-dim);
+  cursor: help;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+/* Barrier diagram */
+.barrier-vis {
+  position: relative;
+  height: 80px;
+  background: var(--surface2);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.bv-canvas { width: 100%; height: 100%; }
+
+/* tab strip for results */
+.result-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0;
+}
+
+.rtab {
+  padding: 8px 18px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+}
+
+.rtab:hover { color: var(--text-mid); }
+.rtab.active { color: var(--gold-bright); border-bottom-color: var(--gold); }
+
+.rtab-panel { display: none; }
+.rtab-panel.active { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:16px">
+    <div class="logo">FX Options <span>LCR · NSFR · ALMM</span></div>
+  </div>
+  <div class="header-tags">
+    <span class="htag lcr">LCR DA</span>
+    <span class="htag nsfr">NSFR</span>
+    <span class="htag almm">ALMM</span>
+    <span class="htag" style="color:var(--purple);border-color:#6b21a8;background:rgba(192,132,252,0.05)">SCENARIO SIMULATOR</span>
+  </div>
+</header>
+
+<div class="layout">
+
+<!-- ─────────────── SIDEBAR ─────────────── -->
+<nav class="sidebar">
+
+  <!-- Product type -->
+  <div class="sb-section">
+    <div class="sb-label">Product Family</div>
+    <span class="tg-label">Instrument Type</span>
+    <div class="toggle-group">
+      <div class="toggle-btn active" id="btn-barrier" onclick="setProductFamily('barrier',this)">Barrier</div>
+      <div class="toggle-btn" id="btn-asian" onclick="setProductFamily('asian',this)">Asian</div>
+    </div>
+  </div>
+
+  <!-- ─── BARRIER CONTROLS ─── -->
+  <div id="barrierControls" class="cond-section visible">
+
+    <div class="sb-section">
+      <div class="sb-label">Barrier Configuration</div>
+
+      <span class="tg-label">Number of Barriers</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" id="btn-single" onclick="setBarrierCount('single',this)">Single</div>
+        <div class="toggle-btn" id="btn-double" onclick="setBarrierCount('double',this)">Double</div>
+      </div>
+
+      <span class="tg-label">Barrier Type (Upper / Primary)</span>
+      <div class="toggle-group four" id="barrierTypeGroup">
+        <div class="toggle-btn active" id="btn-uao" onclick="setBarrierType('UKO',this)">UKO</div>
+        <div class="toggle-btn" id="btn-uai" onclick="setBarrierType('UKI',this)">UKI</div>
+        <div class="toggle-btn" id="btn-dao" onclick="setBarrierType('DKO',this)">DKO</div>
+        <div class="toggle-btn" id="btn-dai" onclick="setBarrierType('DKI',this)">DKI</div>
+      </div>
+
+      <div id="lowerBarrierTypeRow" style="display:none;">
+        <span class="tg-label">Lower Barrier Type</span>
+        <div class="toggle-group" style="grid-template-columns:1fr 1fr;">
+          <div class="toggle-btn active" id="btn-lko" onclick="setLowerBarrierType('KO',this)">KO</div>
+          <div class="toggle-btn" id="btn-lki" onclick="setLowerBarrierType('KI',this)">KI</div>
+        </div>
+      </div>
+
+      <span class="tg-label">Exercise Style</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setExStyle('European',this)">European</div>
+        <div class="toggle-btn" onclick="setExStyle('American',this)">American</div>
+      </div>
+
+      <span class="tg-label">Option Type</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setOptType('Call',this)">Call</div>
+        <div class="toggle-btn" onclick="setOptType('Put',this)">Put</div>
+      </div>
+
+      <span class="tg-label">Monitoring</span>
+      <div class="toggle-group three">
+        <div class="toggle-btn active" onclick="setMonitoring('Continuous',this)">Cont.</div>
+        <div class="toggle-btn" onclick="setMonitoring('Discrete',this)">Daily</div>
+        <div class="toggle-btn" onclick="setMonitoring('European',this)">Expiry</div>
+      </div>
+
+      <span class="tg-label">Barrier Window (if applicable)</span>
+      <div class="toggle-group four" style="grid-template-columns:1fr 1fr 1fr 1fr 1fr">
+        <div class="toggle-btn active" onclick="setWindow('Full',this)">Full</div>
+        <div class="toggle-btn" onclick="setWindow('ES',this)">ES</div>
+        <div class="toggle-btn" onclick="setWindow('FS',this)">FS</div>
+        <div class="toggle-btn" onclick="setWindow('OP',this)">OP</div>
+        <div class="toggle-btn" onclick="setWindow('MID',this)">MID</div>
+      </div>
+
+      <div id="windowDates" style="display:none;">
+        <div class="window-row">
+          <div class="field"><label>Window Start (days)</label><input type="number" id="winStart" value="30" min="1" max="355" oninput="syncInputs()"></div>
+          <div class="field"><label>Window End (days)</label><input type="number" id="winEnd" value="120" min="1" max="355" oninput="syncInputs()"></div>
+        </div>
+      </div>
+
+      <span class="tg-label">Forward Start?</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setFwdStart(false,this)">No</div>
+        <div class="toggle-btn" onclick="setFwdStart(true,this)">Yes</div>
+      </div>
+
+      <div id="fwdStartRow" style="display:none;">
+        <div class="field"><label>Set Date (days from today)</label><input type="number" id="setDate" value="30" min="1" max="300" oninput="syncInputs()"></div>
+      </div>
+
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Market Parameters</div>
+
+      <div class="slider-wrap">
+        <label>Spot Rate (S) <span id="lbl-spot">1.2500</span></label>
+        <input type="range" id="sl-spot" min="0.5000" max="2.0000" step="0.0050" value="1.2500" oninput="syncSlider('spot')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Strike Rate (K) <span id="lbl-strike">1.2500</span></label>
+        <input type="range" id="sl-strike" min="0.5000" max="2.0000" step="0.0050" value="1.2500" oninput="syncSlider('strike')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Upper Barrier (H_U) <span id="lbl-hu">1.3000</span></label>
+        <input type="range" id="sl-hu" min="0.5000" max="2.5000" step="0.0050" value="1.3000" oninput="syncSlider('hu')">
+      </div>
+
+      <div id="hlRow">
+        <div class="slider-wrap">
+          <label>Lower Barrier (H_L) <span id="lbl-hl">1.2000</span></label>
+          <input type="range" id="sl-hl" min="0.3000" max="2.0000" step="0.0050" value="1.2000" oninput="syncSlider('hl')">
+        </div>
+      </div>
+
+      <div class="slider-wrap">
+        <label>Implied Vol (σ) <span id="lbl-vol">15.0%</span></label>
+        <input type="range" id="sl-vol" min="2" max="60" step="0.5" value="15" oninput="syncSlider('vol')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Time to Expiry (days) <span id="lbl-tte">90</span></label>
+        <input type="range" id="sl-tte" min="1" max="730" step="1" value="90" oninput="syncSlider('tte')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Domestic Rate (r_d) <span id="lbl-rd">5.00%</span></label>
+        <input type="range" id="sl-rd" min="0" max="20" step="0.25" value="5.0" oninput="syncSlider('rd')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Foreign Rate (r_f) <span id="lbl-rf">3.00%</span></label>
+        <input type="range" id="sl-rf" min="0" max="20" step="0.25" value="3.0" oninput="syncSlider('rf')">
+      </div>
+
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Trade Economics</div>
+
+      <div class="field"><label>Notional (base ccy, M)</label><input type="number" id="notional" value="10" min="0.1" step="0.1" oninput="syncInputs()"></div>
+
+      <span class="tg-label">Position (Institution)</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setPosition('Long',this)">Long (Buyer)</div>
+        <div class="toggle-btn" onclick="setPosition('Short',this)">Short (Seller)</div>
+      </div>
+
+      <span class="tg-label">Collateral Agreement</span>
+      <div class="toggle-group three">
+        <div class="toggle-btn active" onclick="setCSA('VM+IM',this)">VM+IM</div>
+        <div class="toggle-btn" onclick="setCSA('VM Only',this)">VM Only</div>
+        <div class="toggle-btn" onclick="setCSA('None',this)">None</div>
+      </div>
+
+      <div class="slider-wrap">
+        <label>Current MTM (M) <span id="lbl-mtm">+0.25</span></label>
+        <input type="range" id="sl-mtm" min="-2" max="2" step="0.05" value="0.25" oninput="syncSlider('mtm')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>VM Posted/Received (M) <span id="lbl-vm">0.20</span></label>
+        <input type="range" id="sl-vm" min="0" max="2" step="0.05" value="0.20" oninput="syncSlider('vm')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>IM Posted (M) <span id="lbl-im">0.15</span></label>
+        <input type="range" id="sl-im" min="0" max="1" step="0.01" value="0.15" oninput="syncSlider('im')">
+      </div>
+
+      <span class="tg-label">Clearing Type</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setClearing('Bilateral',this)">Bilateral</div>
+        <div class="toggle-btn" onclick="setClearing('CCP',this)">CCP</div>
+      </div>
+
+      <span class="tg-label">ISDA Netting Agreement</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setISDA(true,this)">Yes</div>
+        <div class="toggle-btn" onclick="setISDA(false,this)">No</div>
+      </div>
+
+      <span class="tg-label">Intragroup Trade?</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setIntragroup(false,this)">External</div>
+        <div class="toggle-btn" onclick="setIntragroup(true,this)">Intragroup</div>
+      </div>
+
+      <span class="tg-label">Settlement Type</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setSettlement('Deliverable',this)">Deliverable</div>
+        <div class="toggle-btn" onclick="setSettlement('Non-Deliverable',this)">NDO</div>
+      </div>
+
+      <div id="ndoRow" style="display:none;">
+        <div class="field"><label>NDO Settlement Ccy</label>
+          <select id="ndoCcy" onchange="syncInputs()">
+            <option>USD</option><option>EUR</option><option>GBP</option>
+          </select>
+        </div>
+        <div class="field"><label>Fixing Source</label>
+          <select id="ndoFixing" onchange="syncInputs()">
+            <option>RBI Reference Rate (INR)</option>
+            <option>PBOC/CFETS (CNY)</option>
+            <option>PTAX (BRL)</option>
+            <option>Seoul Closing (KRW)</option>
+            <option>WMR 4pm (G10)</option>
+          </select>
+        </div>
+      </div>
+
+      <span class="tg-label">LCR Horizon Position</span>
+      <div class="toggle-group three">
+        <div class="toggle-btn active" onclick="setLCRPos('inside',this)">Inside 30d</div>
+        <div class="toggle-btn" onclick="setLCRPos('outside',this)">Outside 30d</div>
+        <div class="toggle-btn" onclick="setLCRPos('straddle',this)">Straddles</div>
+      </div>
+
+      <span class="tg-label">Significant Currency (ALMM)</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setSigCcy(true,this)">Yes</div>
+        <div class="toggle-btn" onclick="setSigCcy(false,this)">No</div>
+      </div>
+
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">HLBA / Adverse Scenario</div>
+      <div class="slider-wrap">
+        <label>Max 30d Collateral Swing (M) <span id="lbl-hlba">1.20</span></label>
+        <input type="range" id="sl-hlba" min="0" max="5" step="0.05" value="1.20" oninput="syncSlider('hlba')">
+      </div>
+      <div class="slider-wrap">
+        <label>Rebate Amount (M) <span id="lbl-rebate">0.00</span></label>
+        <input type="range" id="sl-rebate" min="0" max="1" step="0.05" value="0" oninput="syncSlider('rebate')">
+      </div>
+      <span class="tg-label">Rebate Timing</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setRebateTiming('None',this)">None</div>
+        <div class="toggle-btn" onclick="setRebateTiming('Immediate',this)">Immediate</div>
+        <div class="toggle-btn" onclick="setRebateTiming('Deferred',this)">Deferred</div>
+      </div>
+    </div>
+
+  </div><!-- /barrierControls -->
+
+  <!-- ─── ASIAN CONTROLS ─── -->
+  <div id="asianControls" class="cond-section">
+
+    <div class="sb-section">
+      <div class="sb-label">Asian Option Type</div>
+
+      <span class="tg-label">Asian Variant</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" id="btn-aro" onclick="setAsianType('ARO',this)">ARO (Rate)</div>
+        <div class="toggle-btn" id="btn-aso" onclick="setAsianType('ASO',this)">ASO (Strike)</div>
+      </div>
+
+      <span class="tg-label">Average Type</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setAvgType('Arithmetic',this)">Arithmetic</div>
+        <div class="toggle-btn" onclick="setAvgType('Geometric',this)">Geometric</div>
+      </div>
+
+      <span class="tg-label">Option Type</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setOptType('Call',this)">Call</div>
+        <div class="toggle-btn" onclick="setOptType('Put',this)">Put</div>
+      </div>
+
+      <span class="tg-label">Exercise Style</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setExStyle('European',this)">European</div>
+        <div class="toggle-btn" onclick="setExStyle('American',this)">American</div>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Fixing Schedule</div>
+
+      <span class="tg-label">Fixing Frequency</span>
+      <div class="toggle-group" style="grid-template-columns:1fr 1fr 1fr 1fr">
+        <div class="toggle-btn active" onclick="setFixingFreq('Daily',this)">Daily</div>
+        <div class="toggle-btn" onclick="setFixingFreq('Weekly',this)">Weekly</div>
+        <div class="toggle-btn" onclick="setFixingFreq('Monthly',this)">Monthly</div>
+        <div class="toggle-btn" onclick="setFixingFreq('Custom',this)">Custom</div>
+      </div>
+
+      <div class="slider-wrap">
+        <label>Total Fixings (n) <span id="lbl-nfix">12</span></label>
+        <input type="range" id="sl-nfix" min="2" max="252" step="1" value="12" oninput="syncSlider('nfix')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Fixings Observed So Far <span id="lbl-nobs">4</span></label>
+        <input type="range" id="sl-nobs" min="0" max="250" step="1" value="4" oninput="syncSlider('nobs')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Running Average Ā (observed) <span id="lbl-abar">1.2480</span></label>
+        <input type="range" id="sl-abar" min="0.5" max="2.0" step="0.0010" value="1.2480" oninput="syncSlider('abar')">
+      </div>
+
+      <div class="field"><label>Fixing Source</label>
+        <select id="asianFixingSrc" onchange="syncInputs()">
+          <option>WMR 4pm London (GBPUSD)</option>
+          <option>ECB Reference Rate</option>
+          <option>RBI Reference Rate (INR)</option>
+          <option>PBOC/CFETS (CNY)</option>
+          <option>PTAX (BRL)</option>
+          <option>Custom Bilateral</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Market Parameters</div>
+
+      <div class="slider-wrap">
+        <label>Spot Rate (S) <span id="lbl-aspot">1.2500</span></label>
+        <input type="range" id="sl-aspot" min="0.5000" max="2.0000" step="0.0050" value="1.2500" oninput="syncSlider('aspot')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Strike Rate (K) <span id="lbl-astrike">1.2500</span></label>
+        <input type="range" id="sl-astrike" min="0.5000" max="2.0000" step="0.0050" value="1.2500" oninput="syncSlider('astrike')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Implied Vol (σ) <span id="lbl-avol">12.0%</span></label>
+        <input type="range" id="sl-avol" min="2" max="60" step="0.5" value="12" oninput="syncSlider('avol')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Time to Expiry (days) <span id="lbl-atte">180</span></label>
+        <input type="range" id="sl-atte" min="1" max="730" step="1" value="180" oninput="syncSlider('atte')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Domestic Rate (r_d) <span id="lbl-ard">5.00%</span></label>
+        <input type="range" id="sl-ard" min="0" max="20" step="0.25" value="5.0" oninput="syncSlider('ard')">
+      </div>
+
+      <div class="slider-wrap">
+        <label>Foreign Rate (r_f) <span id="lbl-arf">3.00%</span></label>
+        <input type="range" id="sl-arf" min="0" max="20" step="0.25" value="3.0" oninput="syncSlider('arf')">
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Trade Economics</div>
+      <div class="field"><label>Notional (base ccy, M)</label><input type="number" id="anotional" value="10" min="0.1" step="0.1" oninput="syncInputs()"></div>
+      <span class="tg-label">Position</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setPosition('Long',this)">Long (Buyer)</div>
+        <div class="toggle-btn" onclick="setPosition('Short',this)">Short (Seller)</div>
+      </div>
+      <span class="tg-label">Collateral Agreement</span>
+      <div class="toggle-group three">
+        <div class="toggle-btn active" onclick="setCSA('VM+IM',this)">VM+IM</div>
+        <div class="toggle-btn" onclick="setCSA('VM Only',this)">VM Only</div>
+        <div class="toggle-btn" onclick="setCSA('None',this)">None</div>
+      </div>
+      <div class="slider-wrap">
+        <label>Current MTM (M) <span id="lbl-amtm">+0.15</span></label>
+        <input type="range" id="sl-amtm" min="-2" max="2" step="0.05" value="0.15" oninput="syncSlider('amtm')">
+      </div>
+      <span class="tg-label">Settlement Type</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setSettlement('Deliverable',this)">Deliverable</div>
+        <div class="toggle-btn" onclick="setSettlement('Non-Deliverable',this)">NDO</div>
+      </div>
+      <span class="tg-label">ISDA Netting Agreement</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setISDA(true,this)">Yes</div>
+        <div class="toggle-btn" onclick="setISDA(false,this)">No</div>
+      </div>
+      <span class="tg-label">Intragroup?</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setIntragroup(false,this)">External</div>
+        <div class="toggle-btn" onclick="setIntragroup(true,this)">Intragroup</div>
+      </div>
+      <span class="tg-label">LCR Horizon Position</span>
+      <div class="toggle-group three">
+        <div class="toggle-btn active" onclick="setLCRPos('inside',this)">Inside 30d</div>
+        <div class="toggle-btn" onclick="setLCRPos('outside',this)">Outside 30d</div>
+        <div class="toggle-btn" onclick="setLCRPos('straddle',this)">Straddles</div>
+      </div>
+      <span class="tg-label">Significant Currency (ALMM)</span>
+      <div class="toggle-group">
+        <div class="toggle-btn active" onclick="setSigCcy(true,this)">Yes</div>
+        <div class="toggle-btn" onclick="setSigCcy(false,this)">No</div>
+      </div>
+    </div>
+  </div><!-- /asianControls -->
+
+  <div class="sb-section">
+    <button class="gen-btn" onclick="generateScenario()">▶ Generate Scenario</button>
+    <button class="reset-btn" onclick="resetAll()">↺ Reset All Parameters</button>
+    <div id="scenarioCount">No scenario generated yet</div>
+  </div>
+
+</nav><!-- /sidebar -->
+
+<!-- ─────────────── MAIN ─────────────── -->
+<main class="main" id="mainContent">
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">◈</div>
+    <div class="empty-title">Configure & Generate a Scenario</div>
+    <div class="empty-sub">Select product parameters → click Generate Scenario</div>
+    <div class="empty-sub" style="margin-top:8px;color:var(--border2)">Barrier (Single/Double · UKO/UKI/DKO/DKI) · Asian (ARO/ASO) · Full LCR/NSFR/ALMM mapping output</div>
+  </div>
+  <div id="results" style="display:none; display:flex; flex-direction:column; gap:20px;"></div>
+</main>
+
+</div><!-- /layout -->
+
+<script>
+// ─── STATE ──────────────────────────────────────────────────
+const state = {
+  productFamily: 'barrier',
+  // barrier
+  barrierCount: 'single',
+  barrierType: 'UKO',
+  lowerBarrierType: 'KO',
+  exStyle: 'European',
+  optType: 'Call',
+  monitoring: 'Continuous',
+  barrierWindow: 'Full',
+  winStart: 30,
+  winEnd: 120,
+  fwdStart: false,
+  setDate: 30,
+  spot: 1.2500,
+  strike: 1.2500,
+  hu: 1.3000,
+  hl: 1.2000,
+  vol: 15,
+  tte: 90,
+  rd: 5.0,
+  rf: 3.0,
+  // asian
+  asianType: 'ARO',
+  avgType: 'Arithmetic',
+  fixingFreq: 'Monthly',
+  nfix: 12,
+  nobs: 4,
+  abar: 1.2480,
+  aspot: 1.2500,
+  astrike: 1.2500,
+  avol: 12,
+  atte: 180,
+  ard: 5.0,
+  arf: 3.0,
+  anotional: 10,
+  amtm: 0.15,
+  // common
+  notional: 10,
+  position: 'Long',
+  csa: 'VM+IM',
+  mtm: 0.25,
+  vm: 0.20,
+  im: 0.15,
+  clearing: 'Bilateral',
+  isda: true,
+  intragroup: false,
+  settlement: 'Deliverable',
+  ndoCcy: 'USD',
+  ndoFixing: 'RBI Reference Rate (INR)',
+  lcrPos: 'inside',
+  sigCcy: true,
+  hlba: 1.20,
+  rebate: 0,
+  rebateTiming: 'None',
+  scenarioCount: 0
+};
+
+// ─── HELPERS ────────────────────────────────────────────────
+function fmt2(v){ return v.toFixed(4); }
+function fmtPct(v){ return v.toFixed(2)+'%'; }
+function fmtM(v){ return (v>=0?'+':'')+v.toFixed(2)+'M'; }
+
+function setToggleGroup(groupEl, btn, activeClass='active'){
+  if(!groupEl) return;
+  groupEl.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('active','active-teal','active-red','active-blue'));
+  btn.classList.add(activeClass);
+}
+
+function setProductFamily(f, btn){
+  state.productFamily = f;
+  setToggleGroup(btn.parentElement, btn);
+  document.getElementById('barrierControls').classList.toggle('visible', f==='barrier');
+  document.getElementById('asianControls').classList.toggle('visible', f==='asian');
+}
+
+function setBarrierCount(c, btn){
+  state.barrierCount = c;
+  setToggleGroup(btn.parentElement, btn);
+  document.getElementById('hlRow').style.display = c==='double'?'block':'none';
+  document.getElementById('lowerBarrierTypeRow').style.display = c==='double'?'block':'none';
+}
+
+function setBarrierType(t, btn){
+  state.barrierType = t;
+  setToggleGroup(btn.parentElement, btn);
+}
+
+function setLowerBarrierType(t, btn){
+  state.lowerBarrierType = t;
+  setToggleGroup(btn.parentElement, btn);
+}
+
+function setExStyle(s, btn){ state.exStyle=s; setToggleGroup(btn.parentElement,btn); }
+function setOptType(t, btn){ state.optType=t; setToggleGroup(btn.parentElement,btn); }
+function setMonitoring(m, btn){ state.monitoring=m; setToggleGroup(btn.parentElement,btn); }
+function setPosition(p, btn){ state.position=p; setToggleGroup(btn.parentElement,btn); }
+function setCSA(c, btn){ state.csa=c; setToggleGroup(btn.parentElement,btn); }
+function setClearing(c, btn){ state.clearing=c; setToggleGroup(btn.parentElement,btn); }
+function setISDA(v, btn){ state.isda=v; setToggleGroup(btn.parentElement,btn); }
+function setIntragroup(v, btn){ state.intragroup=v; setToggleGroup(btn.parentElement,btn); }
+function setLCRPos(v, btn){ state.lcrPos=v; setToggleGroup(btn.parentElement,btn); }
+function setSigCcy(v, btn){ state.sigCcy=v; setToggleGroup(btn.parentElement,btn); }
+function setRebateTiming(v, btn){ state.rebateTiming=v; setToggleGroup(btn.parentElement,btn); }
+function setAsianType(t, btn){ state.asianType=t; setToggleGroup(btn.parentElement,btn); }
+function setAvgType(t, btn){ state.avgType=t; setToggleGroup(btn.parentElement,btn); }
+function setFixingFreq(f, btn){ state.fixingFreq=f; setToggleGroup(btn.parentElement,btn); }
+
+function setWindow(w, btn){
+  state.barrierWindow = w;
+  setToggleGroup(btn.parentElement, btn);
+  document.getElementById('windowDates').style.display = w!=='Full'?'block':'none';
+}
+
+function setFwdStart(v, btn){
+  state.fwdStart = v;
+  setToggleGroup(btn.parentElement, btn);
+  document.getElementById('fwdStartRow').style.display = v?'block':'none';
+}
+
+function setSettlement(v, btn){
+  state.settlement = v;
+  setToggleGroup(btn.parentElement, btn);
+  document.getElementById('ndoRow').style.display = v==='Non-Deliverable'?'block':'none';
+}
+
+function syncSlider(key){
+  const sliders = {
+    spot:'sl-spot', strike:'sl-strike', hu:'sl-hu', hl:'sl-hl',
+    vol:'sl-vol', tte:'sl-tte', rd:'sl-rd', rf:'sl-rf',
+    mtm:'sl-mtm', vm:'sl-vm', im:'sl-im', hlba:'sl-hlba', rebate:'sl-rebate',
+    aspot:'sl-aspot', astrike:'sl-astrike', avol:'sl-avol', atte:'sl-atte',
+    ard:'sl-ard', arf:'sl-arf', amtm:'sl-amtm', nfix:'sl-nfix', nobs:'sl-nobs', abar:'sl-abar'
+  };
+  const labels = {
+    spot:'lbl-spot', strike:'lbl-strike', hu:'lbl-hu', hl:'lbl-hl',
+    vol:'lbl-vol', tte:'lbl-tte', rd:'lbl-rd', rf:'lbl-rf',
+    mtm:'lbl-mtm', vm:'lbl-vm', im:'lbl-im', hlba:'lbl-hlba', rebate:'lbl-rebate',
+    aspot:'lbl-aspot', astrike:'lbl-astrike', avol:'lbl-avol', atte:'lbl-atte',
+    ard:'lbl-ard', arf:'lbl-arf', amtm:'lbl-amtm', nfix:'lbl-nfix', nobs:'lbl-nobs', abar:'lbl-abar'
+  };
+  const pctKeys = ['vol','rd','rf','avol','ard','arf'];
+  const signKeys = ['mtm','amtm'];
+  const el = document.getElementById(sliders[key]);
+  if(!el) return;
+  const v = parseFloat(el.value);
+  state[key] = v;
+  const lbl = document.getElementById(labels[key]);
+  if(lbl){
+    if(pctKeys.includes(key)) lbl.textContent = v.toFixed(2)+'%';
+    else if(signKeys.includes(key)) lbl.textContent = (v>=0?'+':'')+v.toFixed(2);
+    else if(key==='tte'||key==='atte'||key==='nfix'||key==='nobs') lbl.textContent = Math.round(v);
+    else lbl.textContent = v.toFixed(4);
+  }
+}
+
+function syncInputs(){
+  state.notional = parseFloat(document.getElementById('notional').value)||10;
+  state.anotional = parseFloat(document.getElementById('anotional').value)||10;
+  state.setDate = parseInt(document.getElementById('setDate').value)||30;
+  state.winStart = parseInt(document.getElementById('winStart').value)||30;
+  state.winEnd = parseInt(document.getElementById('winEnd').value)||120;
+}
+
+function resetAll(){ location.reload(); }
+
+// ─── CALCULATION ENGINE ─────────────────────────────────────
+function normalCDF(x){
+  const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+  const sign = x<0?-1:1;
+  x=Math.abs(x)/Math.sqrt(2);
+  const t=1/(1+p*x);
+  const y=1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);
+  return 0.5*(1+sign*y);
+}
+
+function bsCall(S,K,T,rd,rf,sigma){
+  if(T<=0) return Math.max(S-K,0);
+  const d1=(Math.log(S/K)+(rd-rf+0.5*sigma*sigma)*T)/(sigma*Math.sqrt(T));
+  const d2=d1-sigma*Math.sqrt(T);
+  return S*Math.exp(-rf*T)*normalCDF(d1)-K*Math.exp(-rd*T)*normalCDF(d2);
+}
+
+function bsPut(S,K,T,rd,rf,sigma){
+  if(T<=0) return Math.max(K-S,0);
+  const d1=(Math.log(S/K)+(rd-rf+0.5*sigma*sigma)*T)/(sigma*Math.sqrt(T));
+  const d2=d1-sigma*Math.sqrt(T);
+  return K*Math.exp(-rd*T)*normalCDF(-d2)-S*Math.exp(-rf*T)*normalCDF(-d1);
+}
+
+function bsDelta(S,K,T,rd,rf,sigma,type){
+  if(T<=0) return type==='Call'?1:0;
+  const d1=(Math.log(S/K)+(rd-rf+0.5*sigma*sigma)*T)/(sigma*Math.sqrt(T));
+  return type==='Call'? Math.exp(-rf*T)*normalCDF(d1) : -Math.exp(-rf*T)*normalCDF(-d1);
+}
+
+function computeBarrier(){
+  const S=state.spot, K=state.strike, H=state.hu, HL=state.hl;
+  const T=state.tte/365, rd=state.rd/100, rf=state.rf/100, sigma=state.vol/100;
+  const N=state.notional;
+  const isCall = state.optType==='Call';
+  const isDouble = state.barrierCount==='double';
+
+  // vanilla price
+  const vanillaPrice = isCall ? bsCall(S,K,T,rd,rf,sigma) : bsPut(S,K,T,rd,rf,sigma);
+  const vanillaDelta = bsDelta(S,K,T,rd,rf,sigma,state.optType);
+  const sigma2=sigma*sigma;
+  const lambda=(rd-rf+0.5*sigma2)/sigma2;
+
+  // barrier price estimate (simplified reflection)
+  let barrierPrice = vanillaPrice;
+  const btype = state.barrierType;
+  const isKO = btype.includes('KO') || btype.includes('Out');
+  const isKI = !isKO;
+  const isUp = btype.startsWith('U');
+
+  // approximate: KO ≈ vanilla × (1 - barrier_proximity_factor)
+  const dist_to_upper = Math.abs(Math.log(S/H));
+  const barrier_prob = Math.exp(-2*dist_to_upper*dist_to_upper/(sigma2*T));
+  let koPriceAdj = isKO ? vanillaPrice*(1-barrier_prob*0.6) : vanillaPrice*barrier_prob*0.6;
+
+  if(isDouble){
+    const dist_lower = Math.abs(Math.log(S/HL));
+    const bp_lower = Math.exp(-2*dist_lower*dist_lower/(sigma2*T));
+    koPriceAdj = koPriceAdj*(1-bp_lower*0.4);
+  }
+
+  barrierPrice = Math.max(0, koPriceAdj);
+  const moneyness = isCall ? (S-K)/K : (K-S)/K;
+  const isITM = moneyness > 0;
+  const isOTM = moneyness < -0.005;
+  const isATM = !isITM && !isOTM;
+
+  // barrier proximity
+  const upperProxPct = Math.abs((H-S)/S)*100;
+  const lowerProxPct = isDouble ? Math.abs((S-HL)/S)*100 : null;
+  const nearBarrier = upperProxPct < 3;
+
+  // estimated settlement
+  const estSettlement = isITM ? Math.abs(moneyness)*N : 0;
+
+  // KO probability estimate
+  const koProbUpper = Math.min(99, barrier_prob*100);
+
+  return {
+    vanillaPrice, barrierPrice, vanillaDelta, moneyness, isITM, isOTM, isATM,
+    upperProxPct, lowerProxPct, nearBarrier, estSettlement, koProbUpper, T, N, sigma
+  };
+}
+
+function computeAsian(){
+  const S=state.aspot, K=state.astrike, T=state.atte/365;
+  const rd=state.ard/100, rf=state.arf/100, sigma=state.avol/100;
+  const N=state.anotional, n=state.nfix, m=state.nobs, Abar=state.abar;
+  const isCall = state.optType==='Call';
+  const isARO = state.asianType==='ARO';
+
+  // Turnbull-Wakeman approximation for arithmetic ARO
+  // Adjust vol for averaging: effective sigma ~ sigma / sqrt(3) for full-averaging
+  const remaining = n - m;
+  const effectiveSigma = sigma * Math.sqrt((2*n+1)/(6*n));
+  const vanillaPrice = isCall ? bsCall(S,K,T,rd,rf,sigma) : bsPut(S,K,T,rd,rf,sigma);
+  const asianPrice = isCall ? bsCall(S,K,T,rd,rf,effectiveSigma) : bsPut(S,K,T,rd,rf,effectiveSigma);
+  const discountPct = ((1-(asianPrice/Math.max(vanillaPrice,0.0001)))*100);
+
+  // Estimated average to date
+  const estFwdRate = S * Math.exp((rd-rf)*T);
+
+  // partial average
+  let partialA = 0;
+  if(m>0) partialA = Abar * m / n;
+  const remainingContrib = (n-m)/n * estFwdRate;
+  const estFinalAvg = partialA + remainingContrib;
+
+  const isARO_call_ITM = isARO && isCall && (estFinalAvg - K) > 0;
+  const isARO_put_ITM  = isARO && !isCall && (K - estFinalAvg) > 0;
+  const estSettlement  = isARO ? (isCall?Math.max(estFinalAvg-K,0):Math.max(K-estFinalAvg,0))*N : 0;
+
+  const remainingDays = Math.max(0, state.atte - (state.nobs/state.nfix)*state.atte);
+  const fixingsInLCR = state.lcrPos==='inside' ? Math.min(remaining, Math.round(state.fixingFreq==='Daily'?30:state.fixingFreq==='Weekly'?4:1)) : 0;
+
+  return {
+    vanillaPrice, asianPrice, effectiveSigma, discountPct, estFwdRate,
+    estFinalAvg, estSettlement, isARO_call_ITM, isARO_put_ITM, remaining, fixingsInLCR, T, N
+  };
+}
+
+// ─── LCR MAPPING ENGINE ─────────────────────────────────────
+function buildLCRRows(calc, isBarrier){
+  const rows = [];
+  const pos = state.position;
+  const isLong = pos==='Long';
+  const N = isBarrier ? calc.N : calc.N;
+  const mtm = isBarrier ? state.mtm : state.amtm;
+  const isITM = isBarrier ? calc.isITM : calc.isARO_call_ITM || calc.isARO_put_ITM;
+  const inLCR = state.lcrPos==='inside';
+  const isIntragroup = state.intragroup;
+  const hasCSA = state.csa !== 'None';
+  const hasISDA = state.isda;
+  const isNDO = state.settlement==='Non-Deliverable';
+  const isBilateral = state.clearing==='Bilateral';
+
+  if(isIntragroup){
+    rows.push({report:'All',template:'Eliminated',rowId:'N/A',rowDesc:'Intragroup trade — eliminated on group consolidation',flowDir:'N/A',amount:'N/A',rate:'N/A',article:'Art. 8(3) DA LCR',status:'CONFIRMED',notes:'Solo entity reports normal flows. Group: intragroup offset eliminated.'});
+    return rows;
+  }
+
+  // C73 — Adverse scenario (always applies with CSA)
+  if(hasCSA){
+    rows.push({
+      report:'LCR DA',template:'C 73.00',rowId:'310',rowDesc:'Additional outflows — adverse market scenario (HLBA)',
+      flowDir:'OUTFLOW',amount:state.hlba.toFixed(2)+'M (HLBA lookback)',rate:'100%',article:'Art. 30(1) DA LCR; EBA/RTS/2014/05',
+      status:'CONFIRMED',notes:`Largest 30-day net collateral outflow over preceding 24 months. Barrier near-miss events materially increase this figure.${isBarrier&&calc.nearBarrier?' ⚠ NEAR BARRIER — collateral swing likely elevated':''}`
+    });
+  }
+
+  // C73 — Premium payable (if short/written option)
+  if(!isLong && inLCR){
+    rows.push({
+      report:'LCR DA',template:'C 73.00',rowId:'340',rowDesc:'Other derivatives outflows — premium payable within 30d',
+      flowDir:'OUTFLOW',amount:isBarrier?(calc.barrierPrice*N).toFixed(2)+'M':(calc.asianPrice*N).toFixed(2)+'M',rate:'100%',
+      article:'Art. 30 DA LCR',status:'CONFIRMED',
+      notes:'Premium payable settles T+2. If settlement date within LCR horizon: report at 100%. Gross unless ISDA netting agreement exists.'
+    });
+  }
+
+  // C74 — Settlement inflow (long ITM, expiry in 30d)
+  if(isLong && isITM && inLCR){
+    const amt = isBarrier ? calc.estSettlement.toFixed(2) : calc.estSettlement.toFixed(2);
+    rows.push({
+      report:'LCR DA',template:'C 74.00',rowId:'300',rowDesc:'Derivatives inflows — net positive by counterparty (Art. 32(5))',
+      flowDir:'INFLOW',amount:amt+'M (estimated)',rate:'100%',
+      article:'Art. 32(5) DA LCR; Art. 21 netting',status: isBarrier?'CONFIRMED':'REQUIRES ANALYSIS',
+      notes: hasISDA ? 'Net per ISDA counterparty netting set.' : '⚠ No ISDA: report gross. Consider netting set confirmation with Legal.'
+    });
+  }
+
+  // C74 — VM received (positive MTM, CSA)
+  if(mtm>0 && hasCSA){
+    rows.push({
+      report:'LCR DA',template:'C 74.00',rowId:'300',rowDesc:'Derivatives inflows — VM receivable from counterparty',
+      flowDir:'INFLOW',amount:state.vm.toFixed(2)+'M',rate:'100%',
+      article:'Art. 32(5) & Art. 21 DA LCR',status:'CONFIRMED',
+      notes:'Variation margin calls receivable within 30 days. Only contractual amounts — not forward-looking VM.'
+    });
+  }
+
+  // C73 — VM paid (negative MTM, CSA)
+  if(mtm<0 && hasCSA){
+    rows.push({
+      report:'LCR DA',template:'C 73.00',rowId:'310',rowDesc:'Outflows — VM payable to counterparty',
+      flowDir:'OUTFLOW',amount:state.vm.toFixed(2)+'M',rate:'100%',
+      article:'Art. 30(1) DA LCR',status:'CONFIRMED',
+      notes:'VM outflow to counterparty. Nets with other derivative outflows under ISDA.'
+    });
+  }
+
+  // IM treatment
+  if(hasCSA && state.csa==='VM+IM'){
+    const imRow = isBilateral ? 'R0180 (NSFR)' : 'R0250 (NSFR CCP)';
+    rows.push({
+      report:'NSFR',template:'C 80.00',rowId:isBilateral?'R0180':'R0250',rowDesc:'RSF — Initial Margin posted',
+      flowDir:'ASSET',amount:state.im.toFixed(2)+'M',rate:isBilateral?'100% RSF':'85% RSF',
+      article:isBilateral?'Art. 428an CRR2':'Art. 428al CRR2',status:'OPEN',
+      notes:`IM posted: ${isBilateral?'bilateral → 100% RSF (non-HQLA cash)':'CCP → 85% RSF'}. Confirm collateral type. HQLA IM has different RSF treatment.`
+    });
+  }
+
+  // NSFR RSF/ASF
+  rows.push({
+    report:'NSFR',template:mtm>=0?'C 80.00':'C 81.00',rowId:'R0010',
+    rowDesc:mtm>=0?'RSF — Net positive derivative fair value (100% RSF)':'ASF — Net negative derivative fair value (0% ASF)',
+    flowDir:mtm>=0?'RSF':'ASF',amount:Math.abs(mtm).toFixed(2)+'M (net of cash VM)',rate:mtm>=0?'100%':'0%',
+    article:'Art. 428d CRR2; Art. 428ag/428c',status:'CONFIRMED',
+    notes:`Net MTM ${mtm>=0?'positive→C80':'negative→C81'}. ONLY cash VM deducted. Non-cash HQLA collateral NOT deducted per Art. 428d.`
+  });
+
+  // ALMM C66
+  const c66row = state.optType==='Call' ? (isLong&&isITM?'350':'340') : (isLong&&isITM?'350':'340');
+  rows.push({
+    report:'ALMM',template:'C 66.00',rowId:isITM&&isLong?'350/370':'340/360',
+    rowDesc:isITM&&isLong?'Derivatives inflows — contractual FX settlement':'Derivatives outflows — contractual FX settlement',
+    flowDir:isITM&&isLong?'INFLOW':'OUTFLOW',
+    amount:isBarrier?(calc.estSettlement||0).toFixed(2)+'M':calc.estSettlement.toFixed(2)+'M (estimated)',
+    rate:'N/A — contractual flows',article:'ITS on ALMM — C66 instructions',
+    status:isBarrier?'CONFIRMED':'REQUIRES ANALYSIS',
+    notes:`Maturity bucket = expiry date. ${hasISDA?'Net per ISDA (netting confirmed).':'⚠ Gross reporting — no ISDA.'} ${state.sigCcy?'Also report on C 66.01 (significant currency).':''} ${isBarrier&&!['Full'].includes(state.barrierWindow)?'Window barrier: contractual expiry used regardless of window type.':''}`
+  });
+
+  if(state.sigCcy){
+    rows.push({
+      report:'ALMM',template:'C 66.01',rowId:isITM&&isLong?'350/370':'340/360',
+      rowDesc:'Significant currency maturity ladder — same flows as C66',
+      flowDir:isITM&&isLong?'INFLOW':'OUTFLOW',amount:'Same as C 66.00',rate:'N/A',
+      article:'ITS on ALMM — C66.01',status:'OPEN',
+      notes:'Confirm this currency qualifies as significant (>5% total liabilities). Calculate from FINREP balance sheet annually.'
+    });
+  }
+
+  // NDO specific
+  if(isNDO){
+    rows.push({
+      report:'LCR DA',template:'C 73.00 / C 74.00',rowId:'300 or 340',
+      rowDesc:'NDO cash settlement — USD only (no local currency)',
+      flowDir:isLong&&isITM?'INFLOW':'OUTFLOW',
+      amount:'USD equivalent: '+((Math.abs(mtm))*N).toFixed(2)+'M est.',rate:'100%',
+      article:'Art. 32(5) / Art. 30 DA LCR',status:'REQUIRES ANALYSIS',
+      notes:`NDO settles in USD (${state.ndoCcy}). Fixing source: ${state.ndoFixing}. Fixing divergence risk: model S_fix using current NDF forward. No ${state.ndoFixing.split('(')[1]?.replace(')','') || 'local'} currency appears in LCR report.`
+    });
+  }
+
+  // Asian specific — fixing observations
+  if(!isBarrier && state.asianType==='ARO'){
+    rows.push({
+      report:'ALMM',template:'C 66.00',rowId:'N/A',
+      rowDesc:'Fixing observations — NO cash flow on C66',
+      flowDir:'N/A',amount:'Zero',rate:'N/A',
+      article:'ITS on ALMM',status:'CONFIRMED',
+      notes:`${calc.fixingsInLCR} fixing(s) may fall within LCR 30-day horizon. Fixings generate no C66 entry. Only final settlement at expiry generates a maturity ladder cash flow.`
+    });
+  }
+
+  // Barrier specific — KO event
+  if(isBarrier && state.barrierType.includes('KO') && inLCR){
+    rows.push({
+      report:'LCR DA',template:'C 74.00',rowId:'300',
+      rowDesc:'KO event within 30d — collateral return if KO triggered',
+      flowDir:'INFLOW (contingent)',amount:state.vm.toFixed(2)+'M (VM return)',rate:'100%',
+      article:'Art. 32(5) DA LCR',status:'REQUIRES ANALYSIS',
+      notes:`KO event contingent — not contractual. C66: report at contractual expiry. C73/C74: if KO deterministic (barrier already breached), report at KO date. KO probability: ~${calc.koProbUpper?.toFixed(0)||'N/A'}%.`
+    });
+  }
+
+  return rows;
+}
+
+// ─── SCENARIO ALERTS ENGINE ──────────────────────────────────
+function buildAlerts(calc, isBarrier){
+  const alerts = [];
+  const mtm = isBarrier ? state.mtm : state.amtm;
+
+  if(isBarrier && calc.nearBarrier)
+    alerts.push({type:'error',text:`<strong>⚠ Near-Barrier Warning:</strong> Spot is only ${calc.upperProxPct.toFixed(1)}% from barrier H_U. Delta spike risk near expiry — collateral swing could be extreme. C73 row 310 HLBA will likely capture elevated historical swings.`});
+
+  if(isBarrier && state.barrierCount==='double' && calc.lowerProxPct < 3)
+    alerts.push({type:'error',text:`<strong>⚠ Near Lower Barrier:</strong> Spot is ${calc.lowerProxPct?.toFixed(1)}% from H_L. Double barrier gap risk elevated.`});
+
+  if(!state.isda)
+    alerts.push({type:'warn',text:`<strong>No ISDA Netting:</strong> C66 and C73/C74 flows must be reported GROSS. Confirm with Legal that no ISDA master exists for this counterparty.`});
+
+  if(state.csa==='None')
+    alerts.push({type:'warn',text:`<strong>No CSA:</strong> No collateral agreement. C73 row 310 HLBA contribution is zero (no collateral calls). VM and IM metrics not applicable.`});
+
+  if(state.intragroup)
+    alerts.push({type:'info',text:`<strong>Intragroup Trade:</strong> All flows eliminated on group consolidation. Solo entity reports normal flows. Ensure intragroup flag is set correctly in booking system.`});
+
+  if(state.settlement==='Non-Deliverable')
+    alerts.push({type:'warn',text:`<strong>NDO — Fixing Risk:</strong> Settlement based on ${state.ndoFixing}. Fixing divergence from OTC market rate creates model risk. Use worst-case fixing assumption for HLBA adverse scenario.`});
+
+  if(!isBarrier && state.nobs > 0 && state.nobs < state.nfix)
+    alerts.push({type:'info',text:`<strong>Partial Averaging:</strong> ${state.nobs} of ${state.nfix} fixings observed. Running average Ā=${state.abar.toFixed(4)}. Remaining ${state.nfix-state.nobs} fixings estimated using FX forward rates for C66/C73/C74 settlement amount.`});
+
+  if(state.barrierWindow !== 'Full' && isBarrier){
+    const wInLCR = state.winStart < 30 || state.winEnd < 30;
+    alerts.push({type:wInLCR?'warn':'info',text:`<strong>${state.barrierWindow} Window Barrier:</strong> Window active ${state.winStart}–${state.winEnd} days. ${wInLCR?'Window overlaps LCR 30-day horizon → barrier-specific adverse scenario treatment applies.':'Window is outside 30-day LCR horizon → treat as vanilla European for LCR adverse scenario purposes.'}`});
+  }
+
+  if(state.lcrPos==='outside')
+    alerts.push({type:'info',text:`<strong>Expiry Outside 30-Day Horizon:</strong> No contractual settlement flows report on C73/C74 or C66. Only C73 row 310 (HLBA adverse scenario) and NSFR RSF/ASF apply.`});
+
+  if(mtm>0 && state.csa!=='None')
+    alerts.push({type:'ok',text:`<strong>Positive MTM:</strong> VM receivable from counterparty. C74 row 300 inflow applies. NSFR: C80 R0010 at 100% RSF on net MTM (after deducting only CASH VM).`});
+
+  if(state.fwdStart && isBarrier)
+    alerts.push({type:'info',text:`<strong>Forward Start Barrier:</strong> Strike not set until day ${state.setDate}. Pre-set-date: minimal MTM, zero/near-zero delta. C66: report zero until set date. HLBA: forward vol stress applies.`});
+
+  if(state.clearing==='CCP')
+    alerts.push({type:'info',text:`<strong>CCP Cleared:</strong> Initial Margin posted to CCP. NSFR RSF = 85% (Art. 428al CRR2), not 100%. Confirm IM cash is segregated at CCP.`});
+
+  return alerts;
+}
+
+// ─── RENDER ─────────────────────────────────────────────────
+function buildAttrSection(title, attrs){
+  return `<div class="attr-section">
+    <div class="attr-section-hdr">◆ ${title}</div>
+    ${attrs.map(([k,v,cls])=>`<div class="attr-row"><span class="attr-key">${k}</span><span class="attr-val ${cls||''}">${v}</span></div>`).join('')}
+  </div>`;
+}
+
+function drawPayoff(calc, isBarrier){
+  const canvas = document.getElementById('payoffCanvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = 200 * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth, H = 200;
+  ctx.clearRect(0,0,W,H);
+
+  // axes
+  const pad = {l:40,r:20,t:20,b:30};
+  const chartW = W-pad.l-pad.r, chartH = H-pad.t-pad.b;
+
+  ctx.strokeStyle='#1e2a38'; ctx.lineWidth=1;
+  // horizontal grid
+  for(let i=0;i<=4;i++){
+    ctx.beginPath(); ctx.moveTo(pad.l,pad.t+chartH*i/4); ctx.lineTo(W-pad.r,pad.t+chartH*i/4); ctx.stroke();
+  }
+
+  const S = isBarrier ? state.spot : state.aspot;
+  const K = isBarrier ? state.strike : state.astrike;
+  const H_u = state.hu, H_l = state.hl;
+  const isCall = state.optType==='Call';
+  const isKO = isBarrier && state.barrierType.includes('KO');
+
+  // generate payoff data
+  const sMin = S*0.7, sMax = S*1.3;
+  const points = [];
+  for(let i=0;i<=100;i++){
+    const s = sMin + (sMax-sMin)*i/100;
+    let payoff;
+    if(!isBarrier){
+      // Asian: approximate with current estimate
+      payoff = isCall ? Math.max(s-K,0) : Math.max(K-s,0);
+      payoff *= 0.7; // asian discount approx
+    } else {
+      payoff = isCall ? Math.max(s-K,0) : Math.max(K-s,0);
+      if(isKO){
+        if(state.barrierType.startsWith('U') && s>=H_u) payoff=0;
+        if(state.barrierType.startsWith('D') && s<=H_l) payoff=0;
+      } else {
+        if(state.barrierType.startsWith('U') && s<H_u) payoff=0;
+        if(state.barrierType.startsWith('D') && s>H_l) payoff=0;
+      }
+      if(state.barrierCount==='double' && isKO){
+        if(s>=H_u||s<=H_l) payoff=0;
+      }
+    }
+    points.push({s,payoff});
+  }
+
+  const maxP = Math.max(...points.map(p=>p.payoff), 0.01);
+  const toX = s => pad.l + (s-sMin)/(sMax-sMin)*chartW;
+  const toY = p => pad.t + chartH - p/maxP*chartH*0.85;
+
+  // fill
+  ctx.beginPath();
+  ctx.moveTo(toX(points[0].s), toY(0));
+  points.forEach(p=>ctx.lineTo(toX(p.s),toY(p.payoff)));
+  ctx.lineTo(toX(points[points.length-1].s),toY(0));
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  grad.addColorStop(0,'rgba(200,169,90,0.25)');
+  grad.addColorStop(1,'rgba(200,169,90,0.02)');
+  ctx.fillStyle=grad; ctx.fill();
+
+  // line
+  ctx.beginPath();
+  ctx.moveTo(toX(points[0].s),toY(points[0].payoff));
+  points.forEach(p=>ctx.lineTo(toX(p.s),toY(p.payoff)));
+  ctx.strokeStyle='#c8a95a'; ctx.lineWidth=2; ctx.stroke();
+
+  // barrier lines
+  if(isBarrier){
+    ctx.strokeStyle='rgba(248,113,113,0.6)'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(toX(H_u),pad.t); ctx.lineTo(toX(H_u),H-pad.b); ctx.stroke();
+    ctx.fillStyle='rgba(248,113,113,0.8)'; ctx.font='9px DM Mono'; ctx.fillText('H_U',toX(H_u)+3,pad.t+12);
+    if(state.barrierCount==='double'){
+      ctx.beginPath(); ctx.moveTo(toX(H_l),pad.t); ctx.lineTo(toX(H_l),H-pad.b); ctx.stroke();
+      ctx.fillText('H_L',toX(H_l)+3,pad.t+12);
+    }
+    ctx.setLineDash([]);
+  }
+
+  // spot line
+  ctx.strokeStyle='rgba(45,212,191,0.5)'; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+  ctx.beginPath(); ctx.moveTo(toX(S),pad.t); ctx.lineTo(toX(S),H-pad.b); ctx.stroke();
+  ctx.fillStyle='rgba(45,212,191,0.8)'; ctx.font='9px DM Mono'; ctx.fillText('S',toX(S)+3,pad.t+24);
+  ctx.setLineDash([]);
+
+  // strike line
+  ctx.strokeStyle='rgba(96,165,250,0.5)'; ctx.lineWidth=1.5; ctx.setLineDash([2,4]);
+  ctx.beginPath(); ctx.moveTo(toX(K),pad.t); ctx.lineTo(toX(K),H-pad.b); ctx.stroke();
+  ctx.fillStyle='rgba(96,165,250,0.8)'; ctx.font='9px DM Mono'; ctx.fillText('K',toX(K)+3,pad.t+36);
+  ctx.setLineDash([]);
+
+  // x axis
+  ctx.strokeStyle='#243040'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad.l,H-pad.b); ctx.lineTo(W-pad.r,H-pad.b); ctx.stroke();
+  ctx.fillStyle='#64748b'; ctx.font='9px DM Mono';
+  ctx.fillText(sMin.toFixed(2),pad.l,H-10);
+  ctx.fillText(sMax.toFixed(2),W-pad.r-24,H-10);
+  ctx.fillStyle='#94a3b8'; ctx.font='9px DM Mono';
+  ctx.fillText('Payoff',pad.l-36,pad.t+8);
+  ctx.fillText('Spot',W/2-12,H-8);
+}
+
+function generateScenario(){
+  state.scenarioCount++;
+  const isBarrier = state.productFamily==='barrier';
+  const calc = isBarrier ? computeBarrier() : computeAsian();
+  const rows = buildLCRRows(calc, isBarrier);
+  const alerts = buildAlerts(calc, isBarrier);
+
+  // Build scenario title
+  let title, subtitle, pills;
+  if(isBarrier){
+    const dbl = state.barrierCount==='double';
+    title = `${dbl?'Double':'Single'} Barrier FX ${state.optType}`;
+    subtitle = `${state.barrierType}${dbl?' + '+state.lowerBarrierType:''} · ${state.exStyle} · ${state.monitoring} Monitoring${state.fwdStart?' · Forward Start':''}${state.barrierWindow!=='Full'?' · '+state.barrierWindow+' Window':''}`;
+    pills = [
+      {t:state.barrierType,c:'pill-red'},
+      {t:state.exStyle,c:'pill-blue'},
+      {t:state.monitoring,c:'pill-teal'},
+      {t:state.position,c:'pill-gold'},
+      {t:state.csa,c:'pill-amber'},
+      {t:state.settlement,c:state.settlement==='Non-Deliverable'?'pill-purple':'pill-green'},
+      {t:state.intragroup?'INTRAGROUP':'EXTERNAL',c:state.intragroup?'pill-amber':'pill-green'},
+      {t:'LCR: '+state.lcrPos.toUpperCase(),c:'pill-teal'},
+      ...(state.barrierWindow!=='Full'?[{t:'Window: '+state.barrierWindow,c:'pill-purple'}]:[]),
+    ];
+  } else {
+    title = `Asian FX ${state.optType} — ${state.asianType}`;
+    subtitle = `${state.avgType} Average · ${state.fixingFreq} Fixings · ${state.nobs}/${state.nfix} Observed · ${state.exStyle}`;
+    pills = [
+      {t:state.asianType,c:'pill-blue'},
+      {t:state.avgType,c:'pill-teal'},
+      {t:state.fixingFreq,c:'pill-gold'},
+      {t:`${state.nobs}/${state.nfix} fixings`,c:'pill-amber'},
+      {t:state.position,c:'pill-green'},
+      {t:state.settlement,c:state.settlement==='Non-Deliverable'?'pill-purple':'pill-teal'},
+      {t:'LCR: '+state.lcrPos.toUpperCase(),c:'pill-red'},
+    ];
+  }
+
+  // Metrics
+  const mtm = isBarrier ? state.mtm : state.amtm;
+  const N = isBarrier ? state.notional : state.anotional;
+  const price = isBarrier ? calc.barrierPrice : calc.asianPrice;
+  const vanillaP = calc.vanillaPrice;
+  const metrics = isBarrier ? [
+    {label:'Option MTM',val:fmtM(mtm),cls:mtm>=0?'positive':'negative'},
+    {label:'Barrier Price',val:(price*N).toFixed(3)+'M',cls:'neutral'},
+    {label:'vs Vanilla',val:((price/Math.max(vanillaP,0.0001))*100).toFixed(0)+'%',cls:'warn'},
+    {label:'Spot→H_U',val:calc.upperProxPct.toFixed(1)+'%',cls:calc.nearBarrier?'negative':'warn'},
+    {label:'HLBA Outflow',val:state.hlba.toFixed(2)+'M',cls:'negative'},
+    {label:'Est.Settlement',val:calc.estSettlement.toFixed(2)+'M',cls:calc.estSettlement>0?'positive':'neutral'},
+  ] : [
+    {label:'Asian Price',val:(price*N).toFixed(3)+'M',cls:'neutral'},
+    {label:'Vanilla Discount',val:(100-calc.discountPct).toFixed(0)+'%',cls:'warn'},
+    {label:'Fixings Done',val:state.nobs+'/'+state.nfix,cls:'neutral'},
+    {label:'Est.Avg Rate',val:calc.estFinalAvg.toFixed(4),cls:'neutral'},
+    {label:'Est.Settlement',val:calc.estSettlement.toFixed(3)+'M',cls:calc.estSettlement>0?'positive':'neutral'},
+    {label:'Option MTM',val:fmtM(mtm),cls:mtm>=0?'positive':'negative'},
+  ];
+
+  // Attribute sections
+  let attrHTML = '';
+  if(isBarrier){
+    attrHTML = `<div class="attr-grid">
+      ${buildAttrSection('Product Structure',[
+        ['Product Family','FX Barrier Option',''],
+        ['Barrier Count',state.barrierCount==='single'?'Single':'Double',''],
+        ['Primary Barrier Type',state.barrierType,'warn'],
+        ['Lower Barrier Type',state.barrierCount==='double'?state.lowerBarrierType:'N/A',''],
+        ['Exercise Style',state.exStyle,'neutral'],
+        ['Option Type',state.optType,''],
+        ['Monitoring',state.monitoring,'neutral'],
+        ['Barrier Window',state.barrierWindow,'neutral'],
+        ['Window Start',state.barrierWindow!=='Full'?state.winStart+'d':'N/A',''],
+        ['Window End',state.barrierWindow!=='Full'?state.winEnd+'d':'N/A',''],
+        ['Forward Start',state.fwdStart?'Yes – Set Date: '+state.setDate+'d':'No','neutral'],
+      ])}
+      ${buildAttrSection('Market Parameters',[
+        ['Spot (S)',fmt2(state.spot),'neutral'],
+        ['Strike (K)',fmt2(state.strike),'neutral'],
+        ['Upper Barrier (H_U)',fmt2(state.hu),'warn'],
+        ['Lower Barrier (H_L)',state.barrierCount==='double'?fmt2(state.hl):'N/A','warn'],
+        ['Moneyness',calc.isITM?'ITM':calc.isOTM?'OTM':'ATM',calc.isITM?'positive':calc.isOTM?'danger':'neutral'],
+        ['Moneyness %',(calc.moneyness*100).toFixed(2)+'%',calc.moneyness>0?'positive':'danger'],
+        ['Spot→H_U distance',calc.upperProxPct.toFixed(2)+'%',calc.nearBarrier?'danger':'warn'],
+        ['Implied Vol (σ)',fmtPct(state.vol),'neutral'],
+        ['Time to Expiry',state.tte+'d ('+calc.T.toFixed(3)+'Y)','neutral'],
+        ['Domestic Rate (r_d)',fmtPct(state.rd),'neutral'],
+        ['Foreign Rate (r_f)',fmtPct(state.rf),'neutral'],
+      ])}
+      ${buildAttrSection('Pricing',[
+        ['Vanilla Price',fmt2(calc.vanillaPrice),'neutral'],
+        ['Barrier Price (est)',fmt2(calc.barrierPrice),'computed'],
+        ['Premium %','~'+(calc.barrierPrice/Math.max(calc.vanillaPrice,0.0001)*100).toFixed(0)+'% of Vanilla','warn'],
+        ['Vanilla Delta',calc.vanillaDelta.toFixed(4),'computed'],
+        ['Notional (M)',state.notional.toFixed(1),'neutral'],
+        ['Option Value (M)',(calc.barrierPrice*state.notional).toFixed(3),'computed'],
+        ['Est.Settlement (M)',calc.estSettlement.toFixed(3),'positive'],
+        ['KO Probability (est)','~'+calc.koProbUpper.toFixed(0)+'%',calc.koProbUpper>60?'danger':calc.koProbUpper>30?'warn':'positive'],
+      ])}
+      ${buildAttrSection('Trade Economics',[
+        ['Position',state.position,'neutral'],
+        ['Current MTM (M)',fmtM(state.mtm),state.mtm>=0?'positive':'danger'],
+        ['VM Posted/Received (M)',fmtM(state.vm),'neutral'],
+        ['IM Posted (M)',state.im.toFixed(2),'neutral'],
+        ['Collateral Agreement',state.csa,'neutral'],
+        ['Clearing',state.clearing,'neutral'],
+        ['ISDA Netting',state.isda?'Yes':'No',state.isda?'positive':'warn'],
+        ['Intragroup',state.intragroup?'Yes':'No',state.intragroup?'warn':'positive'],
+        ['Settlement',state.settlement,'neutral'],
+        ['NDO Settlement Ccy',state.settlement==='Non-Deliverable'?state.ndoCcy:'N/A','neutral'],
+        ['Fixing Source',state.settlement==='Non-Deliverable'?state.ndoFixing:'N/A','neutral'],
+      ])}
+      ${buildAttrSection('LCR / ALMM Context',[
+        ['LCR Horizon Position',state.lcrPos==='inside'?'Inside 30d':state.lcrPos==='outside'?'Outside 30d':'Straddles',state.lcrPos==='inside'?'warn':'neutral'],
+        ['Significant Currency (ALMM)',state.sigCcy?'Yes':'No',state.sigCcy?'warn':'neutral'],
+        ['HLBA Max Swing (M)',state.hlba.toFixed(2),'danger'],
+        ['Rebate Amount (M)',state.rebate.toFixed(2),'neutral'],
+        ['Rebate Timing',state.rebateTiming,'neutral'],
+        ['Near Barrier Alert',calc.nearBarrier?'⚠ YES — <3% proximity':'Clear',calc.nearBarrier?'danger':'positive'],
+        ['Barrier Window in LCR?',state.barrierWindow!=='Full'?(state.winStart<30?'YES — Window overlaps 30d horizon':'NO — Window outside 30d horizon'):'Full-life barrier','neutral'],
+      ])}
+      ${buildAttrSection('Regulatory Flags',[
+        ['C73 Row 310 (Adverse)',hasCSA()?'✓ Applicable':'N/A (no CSA)',hasCSA()?'warn':'neutral'],
+        ['C74 Row 300 (Settlement)',calc.isITM&&state.lcrPos==='inside'?'✓ Applicable':'N/A','neutral'],
+        ['C75 Collateral Swaps',state.csa!=='None'&&state.clearing!=='CCP'?'✓ Review':'N/A','neutral'],
+        ['NSFR C80 R0010',state.mtm>=0?'✓ RSF 100%':'N/A','warn'],
+        ['NSFR C81 R0010',state.mtm<0?'✓ ASF 0%':'N/A','neutral'],
+        ['C66 Maturity Ladder','✓ Always applicable','positive'],
+        ['C66.01 (Sig. Currency)',state.sigCcy?'✓ Applicable':'N/A',state.sigCcy?'warn':'neutral'],
+        ['Group Consolidation',state.intragroup?'ELIMINATED':'Passes through','neutral'],
+      ])}
+    </div>`;
+
+    function hasCSA(){ return state.csa!=='None'; }
+
+  } else {
+    // Asian attrs
+    attrHTML = `<div class="attr-grid">
+      ${buildAttrSection('Product Structure',[
+        ['Product Family','Asian (Averaging) FX Option',''],
+        ['Asian Type',state.asianType,'warn'],
+        ['Average Type',state.avgType,'neutral'],
+        ['Payoff Variable',state.asianType==='ARO'?'Average rate vs fixed strike':'Final spot vs average strike','neutral'],
+        ['Option Type',state.optType,''],
+        ['Exercise Style',state.exStyle,'neutral'],
+        ['Call Payoff',state.asianType==='ARO'?'max(Ā−K, 0)':'max(S_T−Ā, 0)','computed'],
+        ['Put Payoff',state.asianType==='ARO'?'max(K−Ā, 0)':'max(Ā−S_T, 0)','computed'],
+      ])}
+      ${buildAttrSection('Fixing Schedule',[
+        ['Fixing Frequency',state.fixingFreq,'neutral'],
+        ['Total Fixings (n)',state.nfix,'neutral'],
+        ['Fixings Observed (m)',state.nobs,'neutral'],
+        ['Remaining Fixings',state.nfix-state.nobs,'warn'],
+        ['Running Average Ā',calc.estFinalAvg<1?'N/A (no fixings yet)':state.abar.toFixed(4),'computed'],
+        ['Estimated Final Avg',calc.estFinalAvg.toFixed(4),'computed'],
+        ['Fixing Source',document.getElementById('asianFixingSrc').value,'neutral'],
+        ['Fixings in LCR 30d',calc.fixingsInLCR,'neutral'],
+        ['Days to Expiry',state.atte+'d','neutral'],
+      ])}
+      ${buildAttrSection('Market Parameters',[
+        ['Spot (S)',fmt2(state.aspot),'neutral'],
+        ['Strike (K)',fmt2(state.astrike),'neutral'],
+        ['Est. Forward Rate',calc.estFwdRate.toFixed(4),'computed'],
+        ['Implied Vol (σ)',fmtPct(state.avol),'neutral'],
+        ['Effective Vol (avg)',fmtPct(calc.effectiveSigma*100),'computed'],
+        ['Vol Reduction','~'+(100-calc.effectiveSigma/Math.max(state.avol/100,0.001)*100).toFixed(0)+'%','warn'],
+        ['Time to Expiry',state.atte+'d','neutral'],
+        ['Domestic Rate (r_d)',fmtPct(state.ard),'neutral'],
+        ['Foreign Rate (r_f)',fmtPct(state.arf),'neutral'],
+      ])}
+      ${buildAttrSection('Pricing',[
+        ['Vanilla Price',calc.vanillaPrice.toFixed(4),'neutral'],
+        ['Asian Price (est)',calc.asianPrice.toFixed(4),'computed'],
+        ['Premium vs Vanilla','~'+(100-calc.discountPct).toFixed(0)+'%','warn'],
+        ['Notional (M)',state.anotional.toFixed(1),'neutral'],
+        ['Vanilla Value (M)',(calc.vanillaPrice*state.anotional).toFixed(3),'neutral'],
+        ['Asian Value (M)',(calc.asianPrice*state.anotional).toFixed(3),'computed'],
+        ['Est. Settlement (M)',calc.estSettlement.toFixed(3),calc.estSettlement>0?'positive':'neutral'],
+        ['ITM Status',(calc.isARO_call_ITM||calc.isARO_put_ITM)?'ITM (estimated)':'OTM / uncertain',calc.isARO_call_ITM||calc.isARO_put_ITM?'positive':'neutral'],
+      ])}
+      ${buildAttrSection('Trade Economics',[
+        ['Position',state.position,'neutral'],
+        ['Current MTM (M)',fmtM(state.amtm),state.amtm>=0?'positive':'danger'],
+        ['Collateral Agreement',state.csa,'neutral'],
+        ['ISDA Netting',state.isda?'Yes':'No',state.isda?'positive':'warn'],
+        ['Intragroup',state.intragroup?'Yes':'No',state.intragroup?'warn':'positive'],
+        ['Settlement',state.settlement,'neutral'],
+      ])}
+      ${buildAttrSection('LCR / ALMM Context',[
+        ['LCR Horizon Position',state.lcrPos==='inside'?'Inside 30d':state.lcrPos==='outside'?'Outside 30d':'Straddles',state.lcrPos==='inside'?'warn':'neutral'],
+        ['Significant Currency (ALMM)',state.sigCcy?'Yes':'No',state.sigCcy?'warn':'neutral'],
+        ['Fixings in LCR Horizon',calc.fixingsInLCR+' (observation only — no C66 entry)','neutral'],
+        ['C66 Cash Flow',calc.estSettlement>0?'Inflow at expiry':'Zero (OTM) or outflow','neutral'],
+        ['Delta Decay Status',state.nobs>0?'Active — delta reducing as fixings lock in':'Pre-averaging','neutral'],
+        ['Estimation Methodology','FX forward rates for remaining fixings','neutral'],
+      ])}
+    </div>`;
+  }
+
+  // LCR table
+  const tableRows = rows.map(r=>`
+    <tr>
+      <td class="td-template">${r.report}</td>
+      <td class="td-template">${r.template}</td>
+      <td class="td-row">${r.rowId}</td>
+      <td class="td-product">${r.rowDesc}</td>
+      <td class="${r.flowDir==='INFLOW'||r.flowDir==='ASSET'?'td-flow-in':r.flowDir==='OUTFLOW'?'td-flow-out':r.flowDir==='N/A'?'td-flow-nil':'td-flow-in'}">${r.flowDir}</td>
+      <td class="td-rate">${r.amount}</td>
+      <td class="td-rate">${r.rate}</td>
+      <td style="color:var(--text-dim);font-size:9px">${r.article}</td>
+      <td><span class="status-badge ${r.status==='CONFIRMED'?'sb-confirmed':r.status==='REQUIRES ANALYSIS'?'sb-review':'sb-open'}">${r.status}</span></td>
+      <td style="font-size:9px;color:var(--text-dim)">${r.notes}</td>
+    </tr>
+  `).join('');
+
+  // Alerts
+  const alertHTML = alerts.map(a=>`
+    <div class="alert-item">
+      <div class="alert-dot ${a.type}"></div>
+      <div class="alert-text">${a.text}</div>
+    </div>
+  `).join('');
+
+  const html = `
+    <!-- Header card -->
+    <div class="scenario-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+        <div>
+          <div class="scenario-title">${title}</div>
+          <div class="scenario-subtitle">${subtitle}</div>
+          <div class="scenario-pills">${pills.map(p=>`<span class="pill ${p.c}">${p.t}</span>`).join('')}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--text-dim);letter-spacing:1px">SCENARIO #${String(state.scenarioCount).padStart(3,'0')}</div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--gold);margin-top:4px">${new Date().toLocaleString()}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metrics -->
+    <div>
+      <div class="grid-label">Key Metrics</div>
+      <div class="metrics-row">
+        ${metrics.map(m=>`<div class="metric-card"><div class="metric-label">${m.label}</div><div class="metric-value ${m.cls}">${m.val}</div></div>`).join('')}
+      </div>
+    </div>
+
+    <!-- Payoff + Alerts -->
+    <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px">
+      <div class="payoff-card">
+        <div class="payoff-card-hdr">◆ Payoff Profile</div>
+        <canvas id="payoffCanvas"></canvas>
+      </div>
+      <div class="alerts-box">
+        <div class="alert-hdr">◆ Regulatory Alerts &amp; Flags</div>
+        ${alertHTML || '<div class="alert-item"><div class="alert-dot ok"></div><div class="alert-text">No critical alerts for this configuration.</div></div>'}
+      </div>
+    </div>
+
+    <!-- Attribute table -->
+    <div>
+      <div class="grid-label">Complete Attribute Set — All Scenario Inputs</div>
+      ${attrHTML}
+    </div>
+
+    <!-- LCR Mapping Table -->
+    <div class="lcr-table-wrap">
+      <div class="lcr-table-hdr">
+        ◆ Regulatory Reporting Mapping — LCR DA · NSFR · ALMM
+        <span>${rows.length} reporting lines identified</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Report</th><th>Template</th><th>Row ID</th><th>Row Description</th>
+              <th>Flow</th><th>Amount</th><th>Rate</th><th>Article</th><th>Status</th><th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Export bar -->
+    <div class="export-bar">
+      <button class="exp-btn" onclick="copyJSON()">⬡ Copy as JSON</button>
+      <button class="exp-btn" onclick="copyCSV()">⬢ Copy as CSV</button>
+      <button class="exp-btn" onclick="printScenario()">⬣ Print / Save PDF</button>
+    </div>
+  `;
+
+  const results = document.getElementById('results');
+  results.innerHTML = html;
+  results.style.display = 'flex';
+  document.getElementById('emptyState').style.display = 'none';
+
+  // draw payoff after render
+  requestAnimationFrame(()=>drawPayoff(calc, isBarrier));
+
+  // update counter
+  document.getElementById('scenarioCount').textContent = `Scenario #${state.scenarioCount} generated`;
+}
+
+function copyJSON(){
+  const data = {scenario: state.scenarioCount, timestamp: new Date().toISOString(), parameters: {...state}};
+  navigator.clipboard?.writeText(JSON.stringify(data,null,2)).catch(()=>{});
+  alert('JSON parameters copied to clipboard');
+}
+
+function copyCSV(){
+  const headers = Object.keys(state).join(',');
+  const vals = Object.values(state).join(',');
+  navigator.clipboard?.writeText(headers+'\n'+vals).catch(()=>{});
+  alert('CSV parameters copied to clipboard');
+}
+
+function printScenario(){ window.print(); }
+
+// init slider labels on load
+['spot','strike','hu','hl','vol','tte','rd','rf','mtm','vm','im','hlba','rebate',
+ 'aspot','astrike','avol','atte','ard','arf','amtm','nfix','nobs','abar'].forEach(k=>syncSlider(k));
+</script>
+</body>
+</html>
